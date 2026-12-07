@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "7302fea4-f807-4b8c-a957-df58bbfa3587",
+      "id": "f396bf83-4ba4-4234-97c9-3bd2680f18fc",
       "name": "Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -23,9 +23,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'REPLACE_SENDER_NAME',\n  senderCompany: 'REPLACE_COMPANY_NAME',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
       },
-      "id": "6271b99f-8c41-4121-af4c-17a04ae2b5e9",
+      "id": "90684589-6b5a-4652-90b3-909ac2ef7dc1",
       "name": "Config",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -49,7 +49,7 @@
         },
         "options": {}
       },
-      "id": "ad884ab9-d112-4e06-a261-edd3af9639a0",
+      "id": "5bf3145b-0c3a-41aa-9228-ffca79e809d4",
       "name": "Read leads",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -69,7 +69,7 @@
       "parameters": {
         "jsCode": "const cfg = $('Config').first().json.cfg;\nconst ok = e => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(e || '').trim());\nreturn $input.all()\n  .filter(i => String(i.json.status || 'new').toLowerCase() === 'new' && ok(i.json.email))\n  .slice(0, cfg.dailyLimit);"
       },
-      "id": "da9cc953-adec-437d-837f-cef46a75de64",
+      "id": "3e922481-41ac-4c43-b386-f157b34d078b",
       "name": "Pick today's new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -82,7 +82,7 @@
       "parameters": {
         "jsCode": "const cfg = $('Config').first().json.cfg;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst services = [\"টুরিস্ট / ভিজিট ভিসা\", \"ওয়ার্ক পারমিট ও এমপ্লয়মেন্ট ভিসা (মধ্যপ্রাচ্য, ইউরোপ, এশিয়া)\", \"স্টুডেন্ট ভিসা\", \"বিজনেস ভিসা\", \"ফ্যামিলি / ডিপেন্ডেন্ট ভিসা\", \"ই-ভিসা ও ট্রানজিট ভিসা\", \"অ্যাপয়েন্টমেন্ট বুকিং, ডকুমেন্ট অ্যাটেস্টেশন ও সংশ্লিষ্ট অন্যান্য সেবা\"], asks = [\"দেশ ও ভিসার ধরন অনুযায়ী এজেন্ট রেট (এম্বাসি ফি সহ ও ছাড়া)\", \"প্রসেসিং সময়\", \"প্রয়োজনীয় কাগজপত্রের তালিকা\", \"পেমেন্টের শর্তাবলি ও নিয়মিত ফাইলের জন্য ভলিউম ডিসকাউন্ট\", \"আপনাদের লাইসেন্স / সদস্যপদ (ATAB, BAIRA, IATA ইত্যাদি)\"];\nconst now = new Date().toISOString();\nreturn $input.all().map(({ json: l }) => ({ json: {\n  ...l,\n  to: String(l.email).trim(),\n  subject: \"বি২বি অংশীদারিত্ব – সকল ভিসা সেবার এজেন্ট রেট জানতে চাই | \" + cfg.senderCompany,\n  html: `<div style=\"font-family:'Noto Sans Bengali',Arial,sans-serif;font-size:15px;line-height:1.7\">\n<p>প্রিয় ${esc(l.agency_name)} টিম,</p>\n<p>আসসালামু আলাইকুম। আশা করি ভালো আছেন।</p>\n<p>আমি ${esc(cfg.senderName)}, ${esc(cfg.senderCompany)} থেকে লিখছি। আমাদের গ্রাহকদের ভ্রমণ, কর্মসংস্থান, শিক্ষা ও ব্যবসায়িক ভিসার প্রয়োজনে আমরা একটি বিশ্বস্ত ভিসা প্রসেসিং পার্টনারের সাথে দীর্ঘমেয়াদি বি২বি সম্পর্ক গড়ে তুলতে চাই।</p>\n<p>নিচের সেবাগুলোর জন্য আপনাদের বি২বি / এজেন্ট রেট জানালে কৃতজ্ঞ থাকব:</p>\n<ol>${services.map(s => `<li>${s}</li>`).join('')}</ol>\n<p>প্রস্তাবে অনুগ্রহ করে উল্লেখ করুন:</p>\n<ul>${asks.map(s => `<li>${s}</li>`).join('')}</ul>\n<p>রেট শিট পেলেই আমরা দ্রুত আলোচনা শুরু করতে প্রস্তুত। এই ইমেইলের রিপ্লাই দিন অথবা হোয়াটসঅ্যাপে যোগাযোগ করুন: <b>${esc(cfg.senderWhatsApp)}</b></p>\n<p>ধন্যবাদান্তে,<br>${esc(cfg.senderName)}<br>${esc(cfg.senderCompany)}<br>ফোন / হোয়াটসঅ্যাপ: ${esc(cfg.senderWhatsApp)}</p>\n<p style=\"color:#888;font-size:12px\">এ ধরনের ইমেইল আর না পেতে চাইলে \"STOP\" লিখে রিপ্লাই দিন।</p></div>`,\n  status: 'sent', sent_at: now\n}}));"
       },
-      "id": "604f6e8f-c08a-45b1-aa1a-d18d73f2c394",
+      "id": "54cc98ad-ebb6-40c3-bb0a-3a09f98317ce",
       "name": "Render Bengali email",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -101,7 +101,7 @@
           "senderName": "={{ $('Config').first().json.cfg.senderName }} | {{ $('Config').first().json.cfg.senderCompany }}"
         }
       },
-      "id": "5c2e1c0a-7327-4a56-86ad-e1c38ec7b013",
+      "id": "c5403135-e6fa-4fda-bbd5-7e53d5dd41f9",
       "name": "Send email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -143,7 +143,7 @@
         },
         "options": {}
       },
-      "id": "c467929d-557a-4c98-aef4-0cb59305b22e",
+      "id": "48ed8e52-2991-40a3-a1b6-107b4e701cee",
       "name": "Mark sent",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -163,7 +163,7 @@
         "batchSize": 1,
         "options": {}
       },
-      "id": "4b5f1d3b-2e0e-4f89-93e7-8e8d7b6c9ff2",
+      "id": "b108e3e2-da8e-473e-9ccb-0bd1cd996ce4",
       "name": "One at a time",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
@@ -177,7 +177,7 @@
         "amount": "={{ Math.floor(60 + Math.random() * 120) }}",
         "unit": "seconds"
       },
-      "id": "2a1bd7c3-9705-4728-97f8-efc601eef4d1",
+      "id": "18da6ff3-7649-4edd-9b88-0c7729919395",
       "name": "Human-like pause",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -185,7 +185,7 @@
         1760,
         120
       ],
-      "webhookId": "59a09e25-daa7-49a3-92ff-fd9d37c15629"
+      "webhookId": "8f295c96-1433-4525-ae76-04b9997a5e51"
     }
   ],
   "connections": {

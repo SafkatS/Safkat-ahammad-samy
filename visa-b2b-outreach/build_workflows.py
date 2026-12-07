@@ -19,8 +19,8 @@ CRED_HUBSPOT = {"hubspotAppToken": {"id": "REPLACE_ME", "name": "HubSpot Private
 
 CONFIG_JS = r"""// ⚙ Edit once after import.
 return [{ json: { cfg: {
-  senderName: 'REPLACE_SENDER_NAME',
-  senderCompany: 'REPLACE_COMPANY_NAME',
+  senderName: 'ESA Services Ltd টিম',
+  senderCompany: 'ESA Services Ltd',
   senderWhatsApp: '+8801XXXXXXXXX',
   alertEmail: 'REPLACE_YOUR_EMAIL',
   sheetId: 'REPLACE_GOOGLE_SHEET_ID',
@@ -225,5 +225,49 @@ gmail_send(w, "Send follow-up", [1100, 120])
 update_sheet(w, "Mark followed up", ["followups", "followed_up_at"], [1320, 120])
 paced_loop(w, "Pick due follow-ups", None, "Send follow-up", "Mark followed up", 880)
 w.save("03-follow-up.json")
+
+# ── 00 email finder ───────────────────────────────────────────────────────
+FIND_JS = r"""const out = [];
+for (const { json: l } of $input.all()) {
+  if (l.status !== 'needs_email' || !l.website) continue;
+  const base = 'https://' + String(l.website).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  out.push({ json: { ...l, pages: [base, base + '/contact', base + '/contact-us'] } });
+}
+return out.slice(0, 40);"""
+PICK_EMAIL_JS = r"""const l = $('One at a time').item.json;
+const domain = String(l.website).replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+const html = $input.all().map(i => String(i.json.data || '')).join(' ');
+const found = [...new Set((html.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || []).map(e => e.toLowerCase()))]
+  .filter(e => !/\.(png|jpe?g|gif|webp|svg)$/.test(e) && !/(sentry|wixpress|example|domain\.com)/.test(e));
+const rank = e => (e.endsWith('@' + domain) ? 0 : 10) + (/^(visa|b2b|info|contact|sales|support)@/.test(e) ? 0 : 1);
+found.sort((a, b) => rank(a) - rank(b));
+return [{ json: { email: l.email, website: l.website, found_email: found[0] || '',
+  status: found[0] ? 'new' : 'no_email_found', notes: (l.notes || '') + (found.length > 1 ? ' | also: ' + found.slice(1, 3).join(', ') : '') } }];"""
+w = WF("Visa B2B 00 – Find emails from agency websites")
+cron(w, "0 9 * * 0-4", [0, 0])
+config(w, [220, 0])
+read_sheet(w, [440, 0])
+w.node("Rows needing email", "n8n-nodes-base.code", {"jsCode": FIND_JS}, [660, 0], 2)
+w.chain("Schedule", "Config", "Read leads", "Rows needing email")
+w.node("One at a time", "n8n-nodes-base.splitInBatches", {"batchSize": 1, "options": {}}, [880, 0], 3)
+w.link("Rows needing email", "One at a time")
+w.node("Split pages", "n8n-nodes-base.splitOut", {"fieldToSplitOut": "pages", "options": {}}, [1100, 120], 1)
+w.node("Fetch page", "n8n-nodes-base.httpRequest", {"url": "={{ $json.pages }}", "options": {
+    "timeout": 15000, "redirect": {"redirect": {"followRedirects": True}},
+    "response": {"response": {"responseFormat": "text", "outputPropertyName": "data"}}}},
+    [1320, 120], 4.2, onError="continueRegularOutput")
+w.node("Pick best email", "n8n-nodes-base.code", {"jsCode": PICK_EMAIL_JS, "mode": "runOnceForAllItems"}, [1540, 120], 2)
+w.node("Save email", "n8n-nodes-base.googleSheets", {
+    "operation": "update",
+    "documentId": {"__rl": True, "mode": "id", "value": "={{ $('Config').first().json.cfg.sheetId }}"},
+    "sheetName": {"__rl": True, "mode": "name", "value": "={{ $('Config').first().json.cfg.sheetTab }}"},
+    "columns": {"mappingMode": "defineBelow", "matchingColumns": ["website"],
+                "value": {"website": "={{ $json.website }}", "email": "={{ $json.found_email }}",
+                          "status": "={{ $json.status }}", "notes": "={{ $json.notes }}"}},
+    "options": {}}, [1760, 120], 4.5, CRED_SHEETS)
+w.link("One at a time", "Split pages", out=1)
+w.chain("Split pages", "Fetch page", "Pick best email", "Save email")
+w.link("Save email", "One at a time")
+w.save("00-email-finder.json")
 
 print("wrote", sorted(os.listdir(OUT)))

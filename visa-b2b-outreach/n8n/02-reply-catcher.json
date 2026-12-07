@@ -18,7 +18,7 @@
         },
         "options": {}
       },
-      "id": "0f2b5da7-ddbd-4f17-8eba-894a2c331a47",
+      "id": "c4b930f0-0727-41cc-9a12-a636e56e54b2",
       "name": "New reply",
       "type": "n8n-nodes-base.gmailTrigger",
       "typeVersion": 1.2,
@@ -35,9 +35,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'REPLACE_SENDER_NAME',\n  senderCompany: 'REPLACE_COMPANY_NAME',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
       },
-      "id": "9b94e220-0784-4679-8035-6baad432145b",
+      "id": "c038a094-a90b-4de3-a548-cff458797620",
       "name": "Config",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -50,7 +50,7 @@
       "parameters": {
         "jsCode": "const m = $('New reply').first().json;\nconst from = String(m.from?.value?.[0]?.address || m.from || '').toLowerCase().match(/[^\\s<>\"]+@[^\\s<>\"]+/)?.[0] || '';\nconst text = String(m.text || m.snippet || '');\nconst stop = /^\\s*(stop|unsubscribe|বন্ধ)\\b/i.test(text);\nreturn [{ json: { email: from, status: stop ? 'unsubscribed' : 'replied',\n  replied_at: new Date().toISOString(), notes: text.slice(0, 300), subject: m.subject || '' } }];"
       },
-      "id": "f9d07314-29e3-4671-a335-8f117f05ed89",
+      "id": "29d047e6-686d-4376-9eca-78087e4756f4",
       "name": "Parse reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -86,7 +86,7 @@
         },
         "options": {}
       },
-      "id": "496bb3e3-bff8-47b0-b4fd-5b641f5a1cfe",
+      "id": "642585cf-d13d-490d-ba6d-86160e460a8c",
       "name": "Mark replied",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -123,7 +123,7 @@
         },
         "options": {}
       },
-      "id": "6878b353-067a-47ec-a37a-0a953344452f",
+      "id": "f1557c00-a416-458a-82c8-b59984c792ea",
       "name": "Interested?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -145,7 +145,7 @@
           "message": "B2B visa partner – replied to Bengali outreach"
         }
       },
-      "id": "4dea4892-8f20-4383-af6d-15ab5cfa0282",
+      "id": "9ea99921-357c-4a37-bf1a-ad791638bf23",
       "name": "HubSpot contact",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.1,
@@ -171,7 +171,7 @@
           "appendAttribution": false
         }
       },
-      "id": "5f10eb6b-20ed-4a6e-b9b3-2d11e3e4d35a",
+      "id": "80f91bbe-a2b2-4bc8-abdc-db7cc8224d8f",
       "name": "Alert me",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

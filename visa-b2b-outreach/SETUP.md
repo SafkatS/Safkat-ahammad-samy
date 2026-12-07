@@ -11,9 +11,13 @@ Google Sheet "Leads"  ──►  01 sender (Sun–Thu 10:30 BST, 20/day, 1–3 m
         └──── 03 follow-up (Sun–Thu 11:30, once, 4 days after no reply)
 ```
 
+## 0. Status (7 Dec 2026)
+- 7 agencies with verified emails were emailed from Gmail on 7 Dec (`status=sent`).
+- 88 agencies from Apollo have a website but no email yet (`status=needs_email`). Workflow **00** visits each website and its /contact page every working morning, picks the best public email and sets `status=new`. Workflow 01 then mails them automatically.
+
 ## 1. Lead sheet
 Import `leads.csv` into a Google Sheet tab named **Leads**. Keep the header row, because the workflows match rows on the `email` column.
-`status` takes the values `new`, `sent`, `replied` or `unsubscribed`. Only `new` rows are mailed.
+`status` takes the values `needs_email`, `no_email_found`, `new`, `sent`, `replied` or `unsubscribed`. Only `new` rows are mailed.
 
 ## 2. n8n
 1. Run `python3 build_workflows.py` if you changed anything, then import the three files from `n8n/`.

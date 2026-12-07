@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "0fd6ccb1-b13e-4914-8f21-04db1feb582d",
+      "id": "0a154af6-db68-4ef4-b4ca-08bb5f0a1d5f",
       "name": "Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -23,9 +23,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'REPLACE_SENDER_NAME',\n  senderCompany: 'REPLACE_COMPANY_NAME',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
       },
-      "id": "2d30eb7a-421e-4df1-9e2e-2aa74f298c49",
+      "id": "ecc40237-1f0c-4af5-a1fc-cd4c6d07b89b",
       "name": "Config",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -49,7 +49,7 @@
         },
         "options": {}
       },
-      "id": "86fdde4d-2ab2-472e-9cf3-71642cc52bed",
+      "id": "fc391a98-6279-498c-a8c8-258460d432bd",
       "name": "Read leads",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -69,7 +69,7 @@
       "parameters": {
         "jsCode": "const cfg = $('Config').first().json.cfg;\nconst cutoff = Date.now() - cfg.followUpAfterDays * 864e5;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nreturn $input.all()\n  .filter(i => i.json.status === 'sent' && Number(i.json.followups || 0) < cfg.maxFollowUps\n            && i.json.sent_at && Date.parse(i.json.sent_at) < cutoff)\n  .slice(0, cfg.dailyLimit)\n  .map(({ json: l }) => ({ json: { ...l, to: String(l.email).trim(),\n    subject: 'Re: বি২বি অংশীদারিত্ব – সকল ভিসা সেবার এজেন্ট রেট জানতে চাই',\n    html: `<div style=\"font-family:'Noto Sans Bengali',Arial,sans-serif;font-size:15px;line-height:1.7\">\n<p>প্রিয় ${esc(l.agency_name)} টিম,</p>\n<p>আসসালামু আলাইকুম। আমার আগের ইমেইলটি আবার মনে করিয়ে দিচ্ছি। সকল ভিসা সেবার জন্য আপনাদের বি২বি রেট শিট বা প্রস্তাব পেলে আমরা কাজ শুরু করতে আগ্রহী।</p>\n<p>শুধু একটি রেট শিট (PDF / Excel) পাঠালেই চলবে, অথবা হোয়াটসঅ্যাপে কথা বলতে পারেন: <b>${esc(cfg.senderWhatsApp)}</b></p>\n<p>ধন্যবাদান্তে,<br>${esc(cfg.senderName)}, ${esc(cfg.senderCompany)}</p>\n<p style=\"color:#888;font-size:12px\">এ ধরনের ইমেইল আর না পেতে চাইলে \"STOP\" লিখে রিপ্লাই দিন।</p></div>`,\n    followups: Number(l.followups || 0) + 1, followed_up_at: new Date().toISOString()\n  }}));"
       },
-      "id": "66a670e2-aff3-49ed-aacf-ef061a7407fb",
+      "id": "40479129-4e3a-4119-a7d4-821820208c5b",
       "name": "Pick due follow-ups",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -88,7 +88,7 @@
           "senderName": "={{ $('Config').first().json.cfg.senderName }} | {{ $('Config').first().json.cfg.senderCompany }}"
         }
       },
-      "id": "0ce46d80-d9a2-4ef4-a424-0e9e2f53d095",
+      "id": "219126dc-05b8-45cd-b4fc-42ea7be1e58e",
       "name": "Send follow-up",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -130,7 +130,7 @@
         },
         "options": {}
       },
-      "id": "a527f14b-3f10-404e-82de-9a11f60b9c68",
+      "id": "327d24ff-ab39-4a0f-ba35-2ca99a12082f",
       "name": "Mark followed up",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -150,7 +150,7 @@
         "batchSize": 1,
         "options": {}
       },
-      "id": "8874fb4e-8841-4faa-8009-2122913a4f03",
+      "id": "4e668288-37f8-4fc6-a292-1930b8a0ddd0",
       "name": "One at a time",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
@@ -164,7 +164,7 @@
         "amount": "={{ Math.floor(60 + Math.random() * 120) }}",
         "unit": "seconds"
       },
-      "id": "496379f2-5709-4a06-8bdd-4f2444dbbc7a",
+      "id": "7621afa3-05a7-44d2-91ff-a77b237d4465",
       "name": "Human-like pause",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -172,7 +172,7 @@
         1540,
         120
       ],
-      "webhookId": "06a58fb2-61e0-4f8b-8161-5e3ab18d56e5"
+      "webhookId": "49640db8-f4b6-4bd9-89d8-f3f22ebea472"
     }
   ],
   "connections": {
