@@ -1,11 +1,11 @@
 agency_name,area,email,phone,website,source,status,sent_at,followups,replied_at,notes
-Bengal Travel & Tours Ltd,"Gulshan 2, Dhaka",sinvisa@bengalairlift.com,+8801819215983,,Singapore MFA authorised visa agents list (Jan 2025),sent,2026-12-07,0,,
+Bengal Travel & Tours Ltd,"Gulshan 2, Dhaka",sinvisa@bengalairlift.com,+8801819215983,,Singapore MFA authorised visa agents list (Jan 2025),bounced,2026-12-07,0,,bounced 7 Dec: email domain does not exist; find a current address
 International Travel Corporation Ltd,"Gulshan 2, Dhaka",hamid@itc-bd.com,+8801766194500,itc-bd.com,Singapore MFA authorised visa agents list (Jan 2025),sent,2026-12-07,0,,
 Union Tours & Travels,"Gulshan 1, Dhaka",sinvisa@uniontourstravels.com,+8801755643949,uniontourstravels.com,Singapore MFA authorised visa agents list (Jan 2025),sent,2026-12-07,0,,
 Cosmos Holiday,"Banani, Dhaka",singaporevisaava@gmail.com,+8801740900667,,Singapore MFA authorised visa agents list (Jan 2025),sent,2026-12-07,0,,
 Discovery Tours & Logistics,"Banani, Dhaka",visa@discoverbangla.com,,discoverbangla.com,Singapore MFA authorised visa agents list (Jan 2025),sent,2026-12-07,0,,
 FCM Travel Bangladesh,"Gulshan 1, Dhaka",Ghazi.Salahuddin@bd.fcm.travel,+8801741009990,fcmtravel.com/en-bd,fcmtravel.com,sent,2026-12-07,0,,corporate travel; visa assistance
-Senbag Global Aviation,"Gulshan 2, Dhaka",info@senbagaviation.com,+8809612112233,senbagaviation.pages.dev,company website,sent,2026-12-07,0,,
+Senbag Global Aviation,"Gulshan 2, Dhaka",info@senbagaviation.com,+8809612112233,senbagaviation.pages.dev,company website,bounced,2026-12-07,0,,bounced 7 Dec: email domain does not exist; find a current address
 Visa Processing Center,Bangladesh,,,visaprocessingcenter.com,Apollo.io company database,needs_email,,0,,Visa consultancy
 VISAThing,Bangladesh,,,visathing.com,Apollo.io company database,needs_email,,0,,Visa services
 Edumap Immigration,Bangladesh,,,edumap.com.bd,Apollo.io company database,needs_email,,0,,Immigration / study abroad
