@@ -20,7 +20,7 @@ Import `leads.csv` into a Google Sheet tab named **Leads**. Keep the header row,
 `status` takes the values `needs_email`, `no_email_found`, `new`, `sent`, `replied` or `unsubscribed`. Only `new` rows are mailed.
 
 ## 2. n8n
-1. Run `python3 build_workflows.py` if you changed anything, then import the three files from `n8n/`.
+1. Run `python3 build_workflows.py` if you changed anything, then import the four files from `n8n/`.
 2. In each **Config** node, set `senderName`, `senderCompany`, `senderWhatsApp`, `alertEmail` and `sheetId`.
 3. Attach credentials: Gmail OAuth2, Google Sheets OAuth2, and a HubSpot Private App token with `crm.objects.contacts.write`.
 4. Activate 02 first, then 01 and 03.
