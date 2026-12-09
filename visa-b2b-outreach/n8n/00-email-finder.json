@@ -1,0 +1,301 @@
+{
+  "name": "Visa B2B 00 – Find emails from agency websites",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 0-4"
+            }
+          ]
+        }
+      },
+      "id": "e0fed4a5-ce68-4cf5-8c7c-c33945d032d7",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+      },
+      "id": "94ca9023-f780-43e6-8b27-29c1411f7e6a",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.cfg.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.cfg.sheetTab }}"
+        },
+        "options": {}
+      },
+      "id": "762f9591-dea8-4312-a83f-8380af35e15a",
+      "name": "Read leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets"
+        }
+      },
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const { json: l } of $input.all()) {\n  if (l.status !== 'needs_email' || !l.website) continue;\n  const base = 'https://' + String(l.website).replace(/^https?:\\/\\//, '').replace(/\\/.*$/, '');\n  out.push({ json: { ...l, pages: [base, base + '/contact', base + '/contact-us'] } });\n}\nreturn out.slice(0, 40);"
+      },
+      "id": "a9d73f13-f631-4ee2-81b0-03c499c811e7",
+      "name": "Rows needing email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a5cd92e9-bfbc-4187-8ebc-6f276596d1c4",
+      "name": "One at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "pages",
+        "options": {}
+      },
+      "id": "0d6f2fde-5980-48cf-8257-c39024cd300f",
+      "name": "Split pages",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.pages }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "0b0b31e0-709d-43a3-8db6-4f0e165f8956",
+      "name": "Fetch page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const l = $('One at a time').item.json;\nconst domain = String(l.website).replace(/^https?:\\/\\//, '').replace(/^www\\./, '').replace(/\\/.*$/, '');\nconst html = $input.all().map(i => String(i.json.data || '')).join(' ');\nconst found = [...new Set((html.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || []).map(e => e.toLowerCase()))]\n  .filter(e => !/\\.(png|jpe?g|gif|webp|svg)$/.test(e) && !/(sentry|wixpress|example|domain\\.com)/.test(e));\nconst rank = e => (e.endsWith('@' + domain) ? 0 : 10) + (/^(visa|b2b|info|contact|sales|support)@/.test(e) ? 0 : 1);\nfound.sort((a, b) => rank(a) - rank(b));\nreturn [{ json: { email: l.email, website: l.website, found_email: found[0] || '',\n  status: found[0] ? 'new' : 'no_email_found', notes: (l.notes || '') + (found.length > 1 ? ' | also: ' + found.slice(1, 3).join(', ') : '') } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "e4489022-40cd-4c17-9bc6-c0fafc9ace3f",
+      "name": "Pick best email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.cfg.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.cfg.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "website"
+          ],
+          "value": {
+            "website": "={{ $json.website }}",
+            "email": "={{ $json.found_email }}",
+            "status": "={{ $json.status }}",
+            "notes": "={{ $json.notes }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "1aa1482a-4b17-48bc-b0db-966c3c990f96",
+      "name": "Save email",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        120
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read leads": {
+      "main": [
+        [
+          {
+            "node": "Rows needing email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows needing email": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Split pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split pages": {
+      "main": [
+        [
+          {
+            "node": "Fetch page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page": {
+      "main": [
+        [
+          {
+            "node": "Pick best email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick best email": {
+      "main": [
+        [
+          {
+            "node": "Save email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save email": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  },
+  "active": false
+}

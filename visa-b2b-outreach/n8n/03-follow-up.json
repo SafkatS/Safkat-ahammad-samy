@@ -1,0 +1,274 @@
+{
+  "name": "Visa B2B 03 – Bengali follow-up after 4 days",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 11 * * 0-4"
+            }
+          ]
+        }
+      },
+      "id": "0a154af6-db68-4ef4-b4ca-08bb5f0a1d5f",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+      },
+      "id": "ecc40237-1f0c-4af5-a1fc-cd4c6d07b89b",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.cfg.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.cfg.sheetTab }}"
+        },
+        "options": {}
+      },
+      "id": "fc391a98-6279-498c-a8c8-258460d432bd",
+      "name": "Read leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets"
+        }
+      },
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json.cfg;\nconst cutoff = Date.now() - cfg.followUpAfterDays * 864e5;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nreturn $input.all()\n  .filter(i => i.json.status === 'sent' && Number(i.json.followups || 0) < cfg.maxFollowUps\n            && i.json.sent_at && Date.parse(i.json.sent_at) < cutoff)\n  .slice(0, cfg.dailyLimit)\n  .map(({ json: l }) => ({ json: { ...l, to: String(l.email).trim(),\n    subject: 'Re: বি২বি অংশীদারিত্ব – সকল ভিসা সেবার এজেন্ট রেট জানতে চাই',\n    html: `<div style=\"font-family:'Noto Sans Bengali',Arial,sans-serif;font-size:15px;line-height:1.7\">\n<p>প্রিয় ${esc(l.agency_name)} টিম,</p>\n<p>আসসালামু আলাইকুম। আমার আগের ইমেইলটি আবার মনে করিয়ে দিচ্ছি। সকল ভিসা সেবার জন্য আপনাদের বি২বি রেট শিট বা প্রস্তাব পেলে আমরা কাজ শুরু করতে আগ্রহী।</p>\n<p>শুধু একটি রেট শিট (PDF / Excel) পাঠালেই চলবে, অথবা হোয়াটসঅ্যাপে কথা বলতে পারেন: <b>${esc(cfg.senderWhatsApp)}</b></p>\n<p>ধন্যবাদান্তে,<br>${esc(cfg.senderName)}, ${esc(cfg.senderCompany)}</p>\n<p style=\"color:#888;font-size:12px\">এ ধরনের ইমেইল আর না পেতে চাইলে \"STOP\" লিখে রিপ্লাই দিন।</p></div>`,\n    followups: Number(l.followups || 0) + 1, followed_up_at: new Date().toISOString()\n  }}));"
+      },
+      "id": "40479129-4e3a-4119-a7d4-821820208c5b",
+      "name": "Pick due follow-ups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.cfg.senderName }} | {{ $('Config').first().json.cfg.senderCompany }}"
+        }
+      },
+      "id": "219126dc-05b8-45cd-b4fc-42ea7be1e58e",
+      "name": "Send follow-up",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        120
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail (outreach sender)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.cfg.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.cfg.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "email"
+          ],
+          "value": {
+            "email": "={{ $('One at a time').item.json.email }}",
+            "followups": "={{ $('One at a time').item.json.followups }}",
+            "followed_up_at": "={{ $('One at a time').item.json.followed_up_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "327d24ff-ab39-4a0f-ba35-2ca99a12082f",
+      "name": "Mark followed up",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        120
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "4e668288-37f8-4fc6-a292-1930b8a0ddd0",
+      "name": "One at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(60 + Math.random() * 120) }}",
+        "unit": "seconds"
+      },
+      "id": "7621afa3-05a7-44d2-91ff-a77b237d4465",
+      "name": "Human-like pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        120
+      ],
+      "webhookId": "49640db8-f4b6-4bd9-89d8-f3f22ebea472"
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read leads": {
+      "main": [
+        [
+          {
+            "node": "Pick due follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick due follow-ups": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send follow-up": {
+      "main": [
+        [
+          {
+            "node": "Mark followed up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark followed up": {
+      "main": [
+        [
+          {
+            "node": "Human-like pause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human-like pause": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  },
+  "active": false
+}

@@ -1,0 +1,263 @@
+{
+  "name": "Visa B2B 02 – Reply catcher → Sheet + HubSpot + alert",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "in:inbox subject:(বি২বি অংশীদারিত্ব) -from:me"
+        },
+        "options": {}
+      },
+      "id": "c4b930f0-0727-41cc-9a12-a636e56e54b2",
+      "name": "New reply",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail (outreach sender)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ⚙ Edit once after import.\nreturn [{ json: { cfg: {\n  senderName: 'ESA Services Ltd টিম',\n  senderCompany: 'ESA Services Ltd',\n  senderWhatsApp: '+8801XXXXXXXXX',\n  alertEmail: 'REPLACE_YOUR_EMAIL',\n  sheetId: 'REPLACE_GOOGLE_SHEET_ID',\n  sheetTab: 'Leads',\n  dailyLimit: 20,          // keep low for a fresh Gmail account (warm-up)\n  followUpAfterDays: 4,\n  maxFollowUps: 1\n}}}];"
+      },
+      "id": "c038a094-a90b-4de3-a548-cff458797620",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('New reply').first().json;\nconst from = String(m.from?.value?.[0]?.address || m.from || '').toLowerCase().match(/[^\\s<>\"]+@[^\\s<>\"]+/)?.[0] || '';\nconst text = String(m.text || m.snippet || '');\nconst stop = /^\\s*(stop|unsubscribe|বন্ধ)\\b/i.test(text);\nreturn [{ json: { email: from, status: stop ? 'unsubscribed' : 'replied',\n  replied_at: new Date().toISOString(), notes: text.slice(0, 300), subject: m.subject || '' } }];"
+      },
+      "id": "29d047e6-686d-4376-9eca-78087e4756f4",
+      "name": "Parse reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.cfg.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.cfg.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "email"
+          ],
+          "value": {
+            "email": "={{ $('Parse reply').first().json.email }}",
+            "status": "={{ $('Parse reply').first().json.status }}",
+            "replied_at": "={{ $('Parse reply').first().json.replied_at }}",
+            "notes": "={{ $('Parse reply').first().json.notes }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "642585cf-d13d-490d-ba6d-86160e460a8c",
+      "name": "Mark replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Parse reply').first().json.status }}",
+              "rightValue": "replied",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f1557c00-a416-458a-82c8-b59984c792ea",
+      "name": "Interested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Parse reply').first().json.email }}",
+        "additionalFields": {
+          "companyName": "={{ $('Mark replied').first().json.agency_name || '' }}",
+          "lifeCycleStage": "lead",
+          "leadStatus": "OPEN",
+          "message": "B2B visa partner – replied to Bengali outreach"
+        }
+      },
+      "id": "9ea99921-357c-4a37-bf1a-ad791638bf23",
+      "name": "HubSpot contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        -80
+      ],
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_ME",
+          "name": "HubSpot Private App"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Config').first().json.cfg.alertEmail }}",
+        "subject": "=🟢 Visa agency replied: {{ $('Parse reply').first().json.email }}",
+        "emailType": "text",
+        "message": "={{ $('Parse reply').first().json.email }} replied:\n\n{{ $('Parse reply').first().json.notes }}\n\nOpen the thread in Gmail and answer within 1 hour.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "80f91bbe-a2b2-4bc8-abdc-db7cc8224d8f",
+      "name": "Alert me",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        -80
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail (outreach sender)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New reply": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Parse reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse reply": {
+      "main": [
+        [
+          {
+            "node": "Mark replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark replied": {
+      "main": [
+        [
+          {
+            "node": "Interested?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interested?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot contact": {
+      "main": [
+        [
+          {
+            "node": "Alert me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  },
+  "active": false
+}
