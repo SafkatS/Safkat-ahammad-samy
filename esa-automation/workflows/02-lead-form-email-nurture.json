@@ -1,0 +1,310 @@
+{
+  "name": "ESA 02 - Lead form + email nurture",
+  "nodes": [
+    {
+      "id": "m1",
+      "name": "Lead form (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-form",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "lead-form-post"
+    },
+    {
+      "id": "m2",
+      "name": "Normalize lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst clean = (s) => String(s || '').trim();\nlet phone = clean(b.phone).replace(/[^0-9]/g, '');\nif (phone.startsWith('01')) phone = '880' + phone.slice(1);   // BD mobile -> international\nreturn [{ json: {\n  name: clean(b.name), phone, email: clean(b.email).toLowerCase(),\n  country: clean(b.country) || 'Not sure', trade: clean(b.trade),\n  source: clean(b.utm_source || b.source || 'website'), campaign: clean(b.utm_campaign),\n  ts: new Date().toISOString()\n}}];"
+      },
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [],
+          "value": {
+            "phone": "={{ $json.phone }}",
+            "name": "={{ $json.name }}",
+            "country": "={{ $json.country }}",
+            "trade": "={{ $json.trade }}",
+            "ad_id": "={{ $json.campaign }}",
+            "updated_at": "={{ $json.ts }}"
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "m4",
+      "name": "Has email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "e1",
+              "leftValue": "={{ $('Normalize lead').item.json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "id": "m5",
+      "name": "Email 1 - welcome",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.COUNSELOR_EMAIL }}",
+        "toEmail": "={{ $('Normalize lead').item.json.email }}",
+        "subject": "={{ $env.COMPANY_NAME }}: আপনার আবেদন পেয়েছি",
+        "emailFormat": "html",
+        "html": "=<p>আসসালামু আলাইকুম {{ $('Normalize lead').item.json.name }},</p><p>{{ $('Normalize lead').item.json.country }} সম্পর্কে আপনার আগ্রহের জন্য ধন্যবাদ। আমাদের কাউন্সেলর শীঘ্রই WhatsApp-এ যোগাযোগ করবেন।</p><p><b>অফিসে আসার সময় আনুন:</b> পাসপোর্ট (৬ মাসের বেশি মেয়াদ), NID, ৪ কপি ছবি, অভিজ্ঞতার সনদ।</p><p>— {{ $env.COMPANY_NAME }}<br>Licence: {{ $env.LICENSE_NO }}<br>{{ $env.OFFICE_ADDRESS }}</p><p style='font-size:12px;color:#666'>You received this because you asked about overseas jobs. Reply STOP to unsubscribe.</p>",
+        "options": {}
+      },
+      "position": [
+        960,
+        -60
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "id": "m6",
+      "name": "Wait 1 day",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "days"
+      },
+      "position": [
+        1200,
+        -60
+      ]
+    },
+    {
+      "id": "m7",
+      "name": "Email 2 - how it works",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.COUNSELOR_EMAIL }}",
+        "toEmail": "={{ $('Normalize lead').item.json.email }}",
+        "subject": "কীভাবে বিদেশে কাজের প্রক্রিয়া হয় (৫ ধাপ)",
+        "emailFormat": "html",
+        "html": "=<p>{{ $('Normalize lead').item.json.name }}, প্রক্রিয়াটি এমন: ১) ইন্টারভিউ ২) মেডিকেল ৩) ভিসা/ওয়ার্ক পারমিট ৪) প্রশিক্ষণ ৫) ফ্লাইট।</p><p>প্রতিটি টাকার <b>রশিদ</b> ও লিখিত চুক্তি নিন। আমরা কখনো চ্যাটে বা অনলাইনে টাকা চাই না।</p><p>— {{ $env.COMPANY_NAME }}<br>Licence: {{ $env.LICENSE_NO }}<br>{{ $env.OFFICE_ADDRESS }}</p><p style='font-size:12px;color:#666'>You received this because you asked about overseas jobs. Reply STOP to unsubscribe.</p>",
+        "options": {}
+      },
+      "position": [
+        1440,
+        -60
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "id": "m8",
+      "name": "Wait 3 days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "days"
+      },
+      "position": [
+        1680,
+        -60
+      ]
+    },
+    {
+      "id": "m9",
+      "name": "Email 3 - visit invite",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.COUNSELOR_EMAIL }}",
+        "toEmail": "={{ $('Normalize lead').item.json.email }}",
+        "subject": "ফ্রি কনসাল্টেশনের জন্য অফিসে আসুন",
+        "emailFormat": "html",
+        "html": "=<p>{{ $('Normalize lead').item.json.name }}, আমাদের অফিসে এসে সরাসরি কথা বলুন। ঠিকানা: {{ $env.OFFICE_ADDRESS }}। শনি–বৃহস্পতি, সকাল ১০টা–সন্ধ্যা ৬টা।</p><p>— {{ $env.COMPANY_NAME }}<br>Licence: {{ $env.LICENSE_NO }}<br>{{ $env.OFFICE_ADDRESS }}</p><p style='font-size:12px;color:#666'>You received this because you asked about overseas jobs. Reply STOP to unsubscribe.</p>",
+        "options": {}
+      },
+      "position": [
+        1920,
+        -60
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lead form (POST)": {
+      "main": [
+        [
+          {
+            "node": "Normalize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize lead": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Has email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has email?": {
+      "main": [
+        [
+          {
+            "node": "Email 1 - welcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email 1 - welcome": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1 day": {
+      "main": [
+        [
+          {
+            "node": "Email 2 - how it works",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email 2 - how it works": {
+      "main": [
+        [
+          {
+            "node": "Wait 3 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 3 days": {
+      "main": [
+        [
+          {
+            "node": "Email 3 - visit invite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  },
+  "pinData": {}
+}

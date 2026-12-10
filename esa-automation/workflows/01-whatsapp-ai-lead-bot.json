@@ -1,0 +1,377 @@
+{
+  "name": "ESA 01 - WhatsApp AI lead bot (Gemini)",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "WhatsApp verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "wa-verify-get"
+    },
+    {
+      "id": "n2",
+      "name": "Return challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.verify_token'] === $env.WA_VERIFY_TOKEN ? $json.query['hub.challenge'] : 'forbidden' }}",
+        "options": {}
+      },
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "id": "n3",
+      "name": "WhatsApp inbound (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "position": [
+        0,
+        240
+      ],
+      "webhookId": "wa-inbound-post"
+    },
+    {
+      "id": "n4",
+      "name": "Parse message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst value = body?.entry?.[0]?.changes?.[0]?.value;\nconst msg = value?.messages?.[0];\nif (!msg) return []; // delivery/read status events etc.\nconst contact = value.contacts?.[0];\nlet text = '';\nif (msg.type === 'text') text = msg.text.body;\nelse if (msg.type === 'interactive') text = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '';\nelse if (msg.type === 'button') text = msg.button?.text || '';\nelse text = `[${msg.type} message received]`;\nreturn [{ json: {\n  from: msg.from,\n  name: contact?.profile?.name || '',\n  text,\n  type: msg.type,\n  wamid: msg.id,\n  adId: msg.referral?.source_id || '',\n  adHeadline: msg.referral?.headline || '',\n  ts: new Date().toISOString()\n}}];"
+      },
+      "position": [
+        260,
+        240
+      ]
+    },
+    {
+      "id": "n5",
+      "name": "Build Gemini request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const d = $getWorkflowStaticData('global');\nd.chats = d.chats || {};\nconst m = $json;\nconst hist = (d.chats[m.from] || []);\nhist.push({ role: 'user', parts: [{ text: m.text || '.' }] });\nd.chats[m.from] = hist.slice(-14); // keep last 14 turns per person\n\nconst system = \"You are the WhatsApp assistant of ${COMPANY}, a licensed overseas employment agency in Brahmanbaria, Bangladesh (licence no. ${LICENSE}). You help job seekers who want to work in Saudi Arabia, Malaysia or Moldova.\\n\\nLANGUAGE: Reply in the language the person writes in (Bangla by default; English if they write English). Short, warm, simple sentences. Maximum 3 short lines per reply. One question at a time.\\n\\nGOAL: Qualify the lead step by step. Collect: full name, district, target country (Saudi/Malaysia/Moldova), trade or job type and years of experience, whether they hold a passport valid for 6+ months, and whether they can visit the Brahmanbaria office. Then invite them to the office for a free consultation.\\n\\nSTRICT RULES:\\n- NEVER promise or guarantee a visa, a job, a salary or a departure date. Say a counselor will confirm current demand and the official process.\\n- NEVER state fees, salaries or demand details you were not given. Say: \\\"\\u0986\\u09ae\\u09be\\u09a6\\u09c7\\u09b0 \\u0995\\u09be\\u0989\\u09a8\\u09cd\\u09b8\\u09c7\\u09b2\\u09b0 \\u0985\\u09ab\\u09bf\\u09b8\\u09c7 \\u09b8\\u09a0\\u09bf\\u0995 \\u0996\\u09b0\\u099a \\u0993 \\u0995\\u09be\\u0997\\u099c\\u09aa\\u09a4\\u09cd\\u09b0 \\u09ac\\u09c1\\u099d\\u09bf\\u09af\\u09bc\\u09c7 \\u09a6\\u09c7\\u09ac\\u09c7\\u09a8\\u0964\\\"\\n- NEVER ask for passport photos, NID, bank details or payments in chat. Documents are shown only at the office and every payment gets a written receipt.\\n- If the person asks about money, is angry, wants a call, mentions a complaint, or you are unsure, set handoff=true and say a counselor will contact them.\\n- If asked whether you are a bot, say you are the digital assistant of ${COMPANY} and a human counselor is available at the office.\\n- Moldova is a work-permit job market only. Never present it as a route to other European countries.\\n- Office: ${ADDRESS}.\\n\\nOUTPUT: JSON only, matching the schema. hot=true only when the person gave country + trade + a valid passport and agreed or asked to visit/call.\"\n  .replace(/\\$\\{COMPANY\\}/g, $env.COMPANY_NAME)\n  .replace(/\\$\\{LICENSE\\}/g, $env.LICENSE_NO)\n  .replace(/\\$\\{ADDRESS\\}/g, $env.OFFICE_ADDRESS);\n\nconst request = {\n  systemInstruction: { parts: [{ text: system }] },\n  contents: d.chats[m.from],\n  generationConfig: {\n    temperature: 0.4,\n    responseMimeType: 'application/json',\n    responseSchema: {\n      type: 'OBJECT',\n      properties: {\n        reply: { type: 'STRING' },\n        country: { type: 'STRING' },\n        trade: { type: 'STRING' },\n        district: { type: 'STRING' },\n        full_name: { type: 'STRING' },\n        passport_valid: { type: 'STRING' },\n        score: { type: 'INTEGER' },\n        hot: { type: 'BOOLEAN' },\n        handoff: { type: 'BOOLEAN' }\n      },\n      required: ['reply', 'hot', 'handoff']\n    }\n  }\n};\nreturn [{ json: { ...m, request } }];"
+      },
+      "position": [
+        520,
+        240
+      ]
+    },
+    {
+      "id": "n6",
+      "name": "Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $env.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "position": [
+        780,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "id": "n7",
+      "name": "Parse AI result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const prev = $('Build Gemini request').item.json;\nconst raw = $json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';\nlet out;\ntry { out = JSON.parse(raw); } catch (e) { out = null; }\nif (!out || !out.reply) {\n  out = { reply: 'ধন্যবাদ। আমাদের একজন কাউন্সেলর শীঘ্রই আপনার সাথে যোগাযোগ করবেন।', hot: false, handoff: true };\n}\nconst d = $getWorkflowStaticData('global');\n(d.chats[prev.from] = d.chats[prev.from] || []).push({ role: 'model', parts: [{ text: out.reply }] });\nreturn [{ json: {\n  from: prev.from, name: prev.name, wamid: prev.wamid, ts: prev.ts,\n  adId: prev.adId, adHeadline: prev.adHeadline, last_message: prev.text,\n  reply: out.reply, country: out.country || '', trade: out.trade || '',\n  district: out.district || '', full_name: out.full_name || prev.name,\n  passport_valid: out.passport_valid || '', score: out.score ?? 0,\n  hot: !!out.hot, handoff: !!out.handoff\n}}];"
+      },
+      "position": [
+        1040,
+        240
+      ]
+    },
+    {
+      "id": "n8",
+      "name": "Send WhatsApp reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WA_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WA_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.from, type: 'text', text: { body: $json.reply } }) }}",
+        "options": {}
+      },
+      "position": [
+        1300,
+        160
+      ]
+    },
+    {
+      "id": "n9",
+      "name": "Save lead to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [],
+          "value": {
+            "phone": "={{ $('Parse AI result').item.json.from }}",
+            "name": "={{ $('Parse AI result').item.json.full_name }}",
+            "country": "={{ $('Parse AI result').item.json.country }}",
+            "trade": "={{ $('Parse AI result').item.json.trade }}",
+            "district": "={{ $('Parse AI result').item.json.district }}",
+            "passport_valid": "={{ $('Parse AI result').item.json.passport_valid }}",
+            "score": "={{ $('Parse AI result').item.json.score }}",
+            "hot": "={{ $('Parse AI result').item.json.hot }}",
+            "handoff": "={{ $('Parse AI result').item.json.handoff }}",
+            "ad_id": "={{ $('Parse AI result').item.json.adId }}",
+            "last_message": "={{ $('Parse AI result').item.json.last_message }}",
+            "updated_at": "={{ $('Parse AI result').item.json.ts }}"
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        1560,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Hot lead or handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Parse AI result').item.json.hot }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $('Parse AI result').item.json.handoff }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        1820,
+        160
+      ]
+    },
+    {
+      "id": "n11",
+      "name": "Alert counselor (email)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.COUNSELOR_EMAIL }}",
+        "toEmail": "={{ $env.COUNSELOR_EMAIL }}",
+        "subject": "={{ $('Parse AI result').item.json.hot ? '🔥 HOT lead' : '🙋 Needs human' }}: {{ $('Parse AI result').item.json.full_name }} ({{ $('Parse AI result').item.json.country }})",
+        "emailFormat": "text",
+        "text": "=Phone: +{{ $('Parse AI result').item.json.from }}\nName: {{ $('Parse AI result').item.json.full_name }}\nCountry: {{ $('Parse AI result').item.json.country }}\nTrade: {{ $('Parse AI result').item.json.trade }}\nPassport valid: {{ $('Parse AI result').item.json.passport_valid }}\nLast message: {{ $('Parse AI result').item.json.last_message }}\n\nOpen WhatsApp: https://wa.me/{{ $('Parse AI result').item.json.from }}\nTarget: contact within 15 minutes.",
+        "options": {}
+      },
+      "position": [
+        2080,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp verify (GET)": {
+      "main": [
+        [
+          {
+            "node": "Return challenge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp inbound (POST)": {
+      "main": [
+        [
+          {
+            "node": "Parse message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse message": {
+      "main": [
+        [
+          {
+            "node": "Build Gemini request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Gemini request": {
+      "main": [
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "main": [
+        [
+          {
+            "node": "Parse AI result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI result": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp reply": {
+      "main": [
+        [
+          {
+            "node": "Save lead to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Hot lead or handoff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead or handoff?": {
+      "main": [
+        [
+          {
+            "node": "Alert counselor (email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  },
+  "pinData": {}
+}
